@@ -1,0 +1,152 @@
+// Amendis Smart Logbook - Prisma schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  firstName    String?  @map("first_name")
+  lastName     String?  @map("last_name")
+  fullName     String   @map("full_name")
+  loginId      String   @unique @map("login_id")
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  role         String   @default("OPERATOR") // CHEF | OPERATOR
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  interventions Intervention[]
+  activities    ActivityLog[]
+  templates     InterventionTemplate[]
+  postLogs     PostLog[]
+
+  @@map("users")
+}
+
+model Substation {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  interventions Intervention[]
+  templates     InterventionTemplate[]
+  postLogs     PostLog[]
+
+  @@map("substations")
+}
+
+model Equipment {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  interventions Intervention[]
+  templates     InterventionTemplate[]
+
+  @@map("equipments")
+}
+
+model Intervention {
+  id                     String   @id @default(cuid())
+  interventionReference  String   @unique @map("intervention_reference")
+  date                   DateTime
+  startTime              String   @map("start_time")
+  endTime                String?  @map("end_time")
+  operatorId             String   @map("operator_id")
+  substationId           String   @map("substation_id")
+  equipmentId            String   @map("equipment_id")
+  priority               String   // Faible | Moyen | Élevé | Critique
+  type                   String
+  customEquipment        String?  @map("custom_equipment")
+  customInterventionType String?  @map("custom_intervention_type")
+  description            String
+  actionsTaken           String?  @map("actions_taken")
+  status                 String   // OPEN | IN_PROGRESS | COMPLETED
+  comments               String?
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  operator   User       @relation(fields: [operatorId], references: [id])
+  substation Substation @relation(fields: [substationId], references: [id])
+  equipment  Equipment  @relation(fields: [equipmentId], references: [id])
+
+  @@index([operatorId])
+  @@index([substationId])
+  @@index([equipmentId])
+  @@index([date])
+  @@index([status])
+  @@map("interventions")
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  action      String   // CREATE | UPDATE | DELETE | LOGIN | LOGOUT | STATUS_CHANGE | EXPORT | BACKUP | REGISTER
+  entityType  String   @map("entity_type") // intervention | user | backup | export | auth
+  entityId    String?  @map("entity_id")
+  description String
+  metadata    String?  // JSON string with extra context
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+model InterventionTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  userId      String   @map("user_id")
+  substationId String? @map("substation_id")
+  equipmentId  String? @map("equipment_id")
+  priority     String
+  type         String
+  description  String
+  actionsTaken String?  @map("actions_taken")
+  comments     String?
+  isShared     Boolean  @default(false) @map("is_shared")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user      User       @relation(fields: [userId], references: [id])
+  substation Substation? @relation(fields: [substationId], references: [id])
+  equipment  Equipment?  @relation(fields: [equipmentId], references: [id])
+
+  @@index([userId])
+  @@index([isShared])
+  @@map("intervention_templates")
+}
+
+model PostLog {
+  id          String   @id @default(cuid())
+  title       String
+  date        String
+  time        String
+  operatorId  String   @map("operator_id")
+  substationId String @map("substation_id")
+  content     String   // Rich text HTML from TipTap editor
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  operator   User       @relation(fields: [operatorId], references: [id])
+  substation Substation @relation(fields: [substationId], references: [id])
+
+  @@index([operatorId])
+  @@index([substationId])
+  @@index([date])
+  @@index([createdAt])
+  @@map("post_logs")
+}
